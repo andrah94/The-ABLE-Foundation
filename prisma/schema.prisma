@@ -1,0 +1,190 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum PillarType {
+  JUSTICE_AND_EQUITY
+  BUSINESS_AND_ECONOMIC_ADVANCEMENT
+  EDUCATION_AND_DEVELOPMENT
+  HEALTH_AND_WELLNESS
+  CREATIVE_AND_CULTURAL_IMPACT
+}
+
+enum UserRole {
+  COORDINATOR
+  FELLOW
+  INTERN
+  ADMIN
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  OVERDUE
+}
+
+// Models
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String
+  phoneNumber   String?  @unique
+  role          UserRole
+  pillarId      String?
+  pillar        Pillar?  @relation(fields: [pillarId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  createdAnnouncements Announcement[]
+  createdMilestones    Milestone[]
+  createdDeadlines     Deadline[]
+  createdMeetings      Meeting[]
+
+  @@index([pillarId])
+  @@index([email])
+}
+
+model Pillar {
+  id               String      @id @default(cuid())
+  name             String      @unique
+  type             PillarType  @unique
+  description      String?
+  whatsappGroupId  String?     @unique
+  whatsappGroupName String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  // Relations
+  members          User[]
+  messages         Message[]
+  announcements    Announcement[]
+  milestones       Milestone[]
+  deadlines        Deadline[]
+  meetings         Meeting[]
+  programs         Program[]
+
+  @@index([type])
+}
+
+model Message {
+  id              String        @id @default(cuid())
+  pillarId        String
+  pillar          Pillar        @relation(fields: [pillarId], references: [id], onDelete: Cascade)
+  senderName      String
+  senderPhone     String
+  content         String        @db.Text
+  messageId       String?       @unique // Twilio/WhatsApp message ID
+  status          MessageStatus @default(SENT)
+  timestamp       DateTime      @default(now())
+  isIncoming      Boolean       @default(true)
+
+  @@index([pillarId])
+  @@index([timestamp])
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  pillarId    String?
+  pillar      Pillar?  @relation(fields: [pillarId], references: [id], onDelete: Cascade)
+  title       String
+  content     String   @db.Text
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  isPinned    Boolean  @default(false)
+
+  @@index([pillarId])
+  @@index([createdAt])
+}
+
+model Milestone {
+  id          String          @id @default(cuid())
+  pillarId    String
+  pillar      Pillar          @relation(fields: [pillarId], references: [id], onDelete: Cascade)
+  title       String
+  description String?         @db.Text
+  status      MilestoneStatus @default(NOT_STARTED)
+  dueDate     DateTime?
+  completedAt DateTime?
+  createdById String
+  createdBy   User            @relation(fields: [createdById], references: [id])
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([pillarId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+model Deadline {
+  id          String   @id @default(cuid())
+  pillarId    String
+  pillar      Pillar   @relation(fields: [pillarId], references: [id], onDelete: Cascade)
+  title       String
+  description String?  @db.Text
+  dueDate     DateTime
+  isCompleted Boolean  @default(false)
+  completedAt DateTime?
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([pillarId])
+  @@index([dueDate])
+  @@index([isCompleted])
+}
+
+model Meeting {
+  id          String   @id @default(cuid())
+  pillarId    String
+  pillar      Pillar   @relation(fields: [pillarId], references: [id], onDelete: Cascade)
+  title       String
+  description String?  @db.Text
+  startTime   DateTime
+  endTime     DateTime
+  location    String?
+  meetingLink String?
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([pillarId])
+  @@index([startTime])
+}
+
+model Program {
+  id          String   @id @default(cuid())
+  pillarId    String
+  pillar      Pillar   @relation(fields: [pillarId], references: [id], onDelete: Cascade)
+  name        String
+  description String?  @db.Text
+  startDate   DateTime?
+  endDate     DateTime?
+  status      String   @default("planning") // planning, active, completed, cancelled
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([pillarId])
+  @@index([status])
+}
